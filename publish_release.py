@@ -6,6 +6,7 @@ from pathlib import Path
 import re
 import subprocess
 import tempfile
+import time
 import zipfile
 
 from install_native import load_package
@@ -33,8 +34,17 @@ def prepare(package, output):
 
 
 def gh(*args):
-    return subprocess.run(['gh', *map(str, args)], check=True,
-                          capture_output=True, text=True).stdout.strip()
+    attempts = 3 if args[0] == 'api' and '--method' not in args else 1
+    for attempt in range(attempts):
+        result = subprocess.run(['gh', *map(str, args)],
+                                capture_output=True, text=True)
+        if result.returncode == 0:
+            return result.stdout.strip()
+        transient = any(message in result.stderr.lower() for message in
+                        ('connection reset', 'timeout', 'timed out', 'http 502', 'http 503'))
+        if not transient or attempt + 1 == attempts:
+            raise RuntimeError(result.stderr.strip() or 'GitHub CLI request failed')
+        time.sleep(attempt + 1)
 
 
 def main():
