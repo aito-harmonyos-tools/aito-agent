@@ -1,4 +1,17 @@
-"""Personal test releases; transformations affect temporary copies only. Never ADB."""
+"""Personal test releases; OLLVM is enabled by default. Never ADB.
+
+OLLVM setup (project-local dependency; LLVM/lld/cmake/ninja from Homebrew):
+  git clone https://github.com/vertigo-z/ollvm private/obfuscator-src
+  git -C private/obfuscator-src checkout f3338c9b9ee816d80e33391a22ac5c6c71889bf7
+  cmake -S private/obfuscator-src/obfuscation -B private/obfuscator-build -G Ninja \
+    -DCMAKE_BUILD_TYPE=Release -DCMAKE_C_COMPILER=/opt/homebrew/opt/llvm/bin/clang \
+    -DCMAKE_CXX_COMPILER=/opt/homebrew/opt/llvm/bin/clang++ \
+    -DLLVM_DIR=/opt/homebrew/opt/llvm/lib/cmake/llvm
+  cmake --build private/obfuscator-build --parallel 4
+
+AITO_OLLVM_SOURCE and AITO_OLLVM_PLUGIN may point to existing local dependencies.
+--no-ollvm is an explicit development override; string masking remains enabled.
+"""
 import argparse
 import getpass
 import hashlib
@@ -17,6 +30,8 @@ from protect_native import protect_source, protected_owner_header
 from render_adb_guide import render_adb_guide
 
 NAMES = ('core','agent','rpc_watch','sms_reply','climate','comfort','lid','locator','scenario')
+OLLVM_SOURCE = Path(os.environ.get('AITO_OLLVM_SOURCE', ROOT/'private/obfuscator-src')).resolve()
+OLLVM_PLUGIN = Path(os.environ.get('AITO_OLLVM_PLUGIN', ROOT/'private/obfuscator-build/libObfuscation.so')).resolve()
 
 
 def protected_build(directory, owner, demo=False, plugin=None):
@@ -54,7 +69,7 @@ def protected_build(directory, owner, demo=False, plugin=None):
          *[directory/f'{n}.o' for n in NAMES],FS/'lib/libc-2.22.so',FS/'lib/libdl-2.22.so',
          '--allow-shlib-undefined'])
     terms=(ROOT/'LICENSE_TEST.txt').read_bytes()
-    if plugin:terms+=b'\n\n'+(ROOT/'private/obfuscator-src/LICENSE.txt').read_bytes()
+    if plugin:terms+=b'\n\n'+(OLLVM_SOURCE/'LICENSE.txt').read_bytes()
     notice=directory/'terms.bin';notice.write_bytes(terms)
     run([OBJCOPY,
          '--add-section',f'.aito_license={notice}',
@@ -87,7 +102,7 @@ def render_installer(manifest):
     return source.replace(marker,'EMBEDDED_MANIFEST = '+repr(manifest))
 
 
-def release(owner, out, ollvm=False):
+def release(owner, out, ollvm=True):
     owner=normalize_sender(owner);out=Path(out).resolve()
     if out.exists():raise ValueError('Output already exists; choose a new directory')
     archive=out.with_suffix('.zip')
@@ -95,10 +110,10 @@ def release(owner, out, ollvm=False):
     # Build only inside a private temporary directory: never ship intermediates.
     with tempfile.TemporaryDirectory(prefix='aito-release-') as temporary:
         directory=Path(temporary)/'build'
-        plugin=ROOT/'private/obfuscator-build/libObfuscation.so' if ollvm else None
-        if plugin and not plugin.is_file():raise ValueError('Build local OLLVM plugin first; see RELEASE_BUILD.txt')
+        plugin=OLLVM_PLUGIN if ollvm else None
+        if plugin and not plugin.is_file():raise ValueError('OLLVM is required by default. Build the pinned plugin (see build_release.py), or set AITO_OLLVM_SOURCE/AITO_OLLVM_PLUGIN. No fallback was used.')
         if plugin:
-            commit=subprocess.run(['git','-C',ROOT/'private/obfuscator-src','rev-parse','HEAD'],check=True,capture_output=True,text=True).stdout.strip()
+            commit=subprocess.run(['git','-C',OLLVM_SOURCE,'rev-parse','HEAD'],check=True,capture_output=True,text=True).stdout.strip()
             if commit!='f3338c9b9ee816d80e33391a22ac5c6c71889bf7':raise ValueError('Unreviewed OLLVM revision')
         manifest=protected_build(directory,owner,plugin=plugin)
         out.mkdir(mode=0o700,parents=True)
@@ -119,7 +134,8 @@ def main():
     group.add_argument('--phone',help='International phone; visible in shell history. Prefer prompt or --owner-file.')
     group.add_argument('--owner-file',type=Path,help='Private JSON with owner_phone')
     parser.add_argument('--out',required=True,type=Path)
-    parser.add_argument('--ollvm',action='store_true',help='Experimental pinned LLVM plugin on core parser; live validation pending')
+    parser.add_argument('--ollvm',action=argparse.BooleanOptionalAction,default=True,
+                        help='Pinned OLLVM obfuscation (default: enabled); --no-ollvm for development only')
     args=parser.parse_args();os.umask(0o077)
     owner=args.phone
     if args.owner_file:owner=json.loads(args.owner_file.read_text())['owner_phone']

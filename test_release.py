@@ -5,10 +5,29 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest.mock import patch
 import zipfile
-from build_release import protected_build, release, NAMES
+from build_release import protected_build, release, NAMES, OLLVM_PLUGIN
 from test_native import Command, event
 from commands import parse
+
+class ReleaseDefaultsTests(unittest.TestCase):
+    def test_missing_plugin_blocks_default_release_without_fallback(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            root=Path(tmp)
+            with patch('build_release.OLLVM_PLUGIN',root/'missing.so'), patch('build_release.protected_build') as builder:
+                with self.assertRaisesRegex(ValueError,'No fallback'):
+                    release('+12025550123',root/'release')
+                builder.assert_not_called()
+            self.assertFalse((root/'release').exists())
+            self.assertFalse((root/'release.zip').exists())
+
+    def test_cli_enables_ollvm_by_default_with_explicit_development_override(self):
+        from build_release import main
+        for flags,expected in (([],True),(['--ollvm'],True),(['--no-ollvm'],False)):
+            with self.subTest(flags=flags), patch('sys.argv',['build_release.py','--phone','+12025550123','--out','unused',*flags]), patch('build_release.release',return_value={}) as builder, patch('builtins.print'):
+                main()
+                self.assertIs(builder.call_args.args[2],expected)
 
 class ReleaseTests(unittest.TestCase):
     @classmethod
@@ -52,7 +71,7 @@ class ReleaseTests(unittest.TestCase):
         self.assertEqual(self.lib.comfort_frame(ctypes.create_string_buffer(14),14,4,1),-1)
     def test_distribution_has_no_sources_or_owner_header(self):
         out=Path(self.tmp.name)/'friend'
-        result=release('+12025550124',out)
+        result=release('+12025550124',out,ollvm=bool(getattr(self,'plugin',None)))
         expected={'agent','install.py','Инструкция.txt','Инструкция_ADB.txt'}
         self.assertEqual({p.name for p in out.iterdir()},expected)
         from install_native import load_package
@@ -76,7 +95,7 @@ class ReleaseTests(unittest.TestCase):
         with self.assertRaises(ValueError):release('+12025550124',out)
 
 class OLLVMReleaseTests(ReleaseTests):
-    plugin=Path(__file__).parent/'private/obfuscator-build/libObfuscation.so'
+    plugin=OLLVM_PLUGIN
     @classmethod
     def setUpClass(cls):
         if not cls.plugin.is_file():raise unittest.SkipTest('Optional local OLLVM plugin not built')
