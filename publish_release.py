@@ -4,6 +4,7 @@ import hashlib
 import json
 from pathlib import Path
 import re
+import shutil
 import subprocess
 import tempfile
 import time
@@ -25,7 +26,12 @@ def prepare(package, output):
     with zipfile.ZipFile(archive, 'x', compression=zipfile.ZIP_DEFLATED) as z:
         for name in FILES:
             z.write(package / name, arcname='aito-agent/' + name)
-    assets = [archive, *(package / name for name in FILES)]
+    # GitHub normalizes non-ASCII asset names; keep Russian names inside the ZIP.
+    for original, portable in (('Инструкция.txt', 'INSTALL.txt'),
+                               ('Инструкция_ADB.txt', 'INSTALL_ADB.txt')):
+        shutil.copyfile(package / original, output / portable)
+    assets = [archive, package / 'agent', package / 'install.py',
+              output / 'INSTALL.txt', output / 'INSTALL_ADB.txt']
     checksums = output / 'SHA256SUMS.txt'
     checksums.write_text(''.join(
         hashlib.sha256(p.read_bytes()).hexdigest() + '  ' + p.name + '\n'
