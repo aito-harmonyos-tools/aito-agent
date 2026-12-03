@@ -42,8 +42,8 @@ def update(adb, package):
     for name in ('agent','manifest.json','SHA256SUMS'):
         (run/('persistent-old-'+name)).write_bytes(adb.read_file(STORE+'/payload/'+name))
     stage=STORE+'/payload.next'
-    newmeta=run/'manifest.json';newmeta.write_text(json.dumps(manifest,ensure_ascii=False,indent=2)+'\n')
-    checks=run/'SHA256SUMS';checks.write_text(manifest['sha256']+'  agent\n'+hashlib.sha256(newmeta.read_bytes()).hexdigest()+'  manifest.json\n')
+    newmeta=run/'manifest.json';newmeta.write_bytes((json.dumps(manifest,ensure_ascii=False,indent=2)+'\n').encode('utf-8'))
+    checks=run/'SHA256SUMS';checks.write_bytes((manifest['sha256']+'  agent\n'+hashlib.sha256(newmeta.read_bytes()).hexdigest()+'  manifest.json\n').encode('ascii'))
     adb.shell('umask 077; mkdir '+stage)
     for source,name in ((package/'agent','agent'),(newmeta,'manifest.json'),(checks,'SHA256SUMS')):
         adb.call('push',str(source),stage+'/'+name)

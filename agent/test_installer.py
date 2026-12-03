@@ -126,7 +126,7 @@ class EmbeddedPackageTests(unittest.TestCase):
         uploaded=[]
         def capture(*args):
             self.assertEqual(args[0],'push')
-            uploaded.append((Path(args[1]),json.loads(Path(args[1]).read_text()),args[2]))
+            uploaded.append((Path(args[1]),json.loads(Path(args[1]).read_text(encoding='utf-8')),args[2]))
         adb=Mock();adb.call.side_effect=capture
         m={'sha256':'test','copyright':'Воронов'}
         upload_manifest(adb,m,'/tmp/manifest.next')
