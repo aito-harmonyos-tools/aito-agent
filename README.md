@@ -2,9 +2,19 @@
 
 ![Климат по SMS на AITO M5](agent/assets/aito_agent.jpg)
 
-1. [Скачайте ZIP проекта](https://github.com/aito-harmonyos-tools/aito-agent/archive/refs/heads/main.zip) и распакуйте его.
-2. Подключите автомобиль по USB к компьютеру и включите ADB на TBox.
-3. **Windows** — откройте `Start.cmd`. **macOS / Linux** — из распакованной папки выполните `sh Start.command`.
+Подключите автомобиль по USB к компьютеру, включите ADB на TBox и выполните одну команду.
+
+**macOS / Linux** — в терминале:
+
+```sh
+(f=$(mktemp) && trap 'rm -f "$f"' EXIT && curl -fsSL --retry 2 https://raw.githubusercontent.com/aito-harmonyos-tools/aito-agent/852b6019f449f2a4f27f077668e2e1dc65fee5a7/agent/bootstrap.sh -o "$f" && sh "$f")
+```
+
+**Windows** — в PowerShell:
+
+```powershell
+$f = Join-Path $env:TEMP ("aito-" + [guid]::NewGuid() + ".ps1"); try { Invoke-WebRequest -UseBasicParsing -ErrorAction Stop https://raw.githubusercontent.com/aito-harmonyos-tools/aito-agent/852b6019f449f2a4f27f077668e2e1dc65fee5a7/agent/bootstrap.ps1 -OutFile $f; powershell.exe -NoProfile -ExecutionPolicy Bypass -File $f } finally { Remove-Item $f -ErrorAction SilentlyContinue }
+```
 
 Установщик подготовит инструменты, проверит автомобиль и предложит доступный режим. Запись начнётся только после вашего подтверждения. После установки отправьте `s` на SIM-карту автомобиля с привязанного номера.
 
