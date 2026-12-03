@@ -1,5 +1,5 @@
 $ErrorActionPreference = 'Stop'
-$revision = '25a7e5ce872569ac83fa73d846d0c26de86aa116'
+$revision = '493ed833b8de28c73817e614958afb216d2657c6'
 $work = Join-Path ([IO.Path]::GetTempPath()) ([guid]::NewGuid().ToString())
 $previousBackupDir = $env:AITO_BACKUP_DIR
 try {

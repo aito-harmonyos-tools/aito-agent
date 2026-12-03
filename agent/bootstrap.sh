@@ -1,6 +1,6 @@
 #!/bin/sh
 set -eu
-revision=25a7e5ce872569ac83fa73d846d0c26de86aa116
+revision=493ed833b8de28c73817e614958afb216d2657c6
 work=$(mktemp -d)
 trap 'rm -rf "$work"' EXIT
 curl -fLsS --retry 2 "https://github.com/aito-harmonyos-tools/aito-agent/archive/$revision.tar.gz" -o "$work/project.tar.gz"
