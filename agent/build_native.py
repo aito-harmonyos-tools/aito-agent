@@ -48,7 +48,7 @@ def run(args):
     subprocess.run([str(x) for x in args], check=True, capture_output=True)
 
 
-def build(out, owner, demo=False, *, host_tests=True):
+def build(out, owner, demo=False, *, host_tests=True, template=False):
     owner = normalize_sender(owner)
     missing = [name for name in FIRMWARE_FILES if not (FS / name).is_file()]
     if missing:
@@ -58,7 +58,10 @@ def build(out, owner, demo=False, *, host_tests=True):
             raise ValueError('Unsupported SDK file: ' + name)
     out = Path(out).resolve()
     out.mkdir(mode=0o700, parents=True, exist_ok=False)
-    (out / 'owner.h').write_text('#define OWNER_NUMBER ' + json.dumps(owner) + '\n')
+    if template:
+        (out / 'owner.h').write_text('static const char OWNER_NUMBER[17] __attribute__((section(".aito_owner"))) = "AITO_OWNER_SLOT!";\n')
+    else:
+        (out / 'owner.h').write_text('#define OWNER_NUMBER ' + json.dumps(owner) + '\n')
 
     common = ['-std=c11', '-O2', '-Wall', '-Wextra', '-Werror', '-Wno-unused-function',
               '-Wno-unused-variable', '-I', out, '-I', ROOT / 'native']

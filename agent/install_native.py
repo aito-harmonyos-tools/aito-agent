@@ -76,7 +76,7 @@ def discover_tbox():
             continue
         candidates.append(adb)
     if not candidates:
-        raise ValueError('No compatible TBox found. Check USB, ADB authorization and that the car is awake')
+        raise ValueError('TBox не найден. Проверьте USB-подключение, разрешение ADB и включён ли автомобиль')
     if len(candidates) > 1:
         raise ValueError('Multiple TBoxes found: ' + ', '.join(a.serial for a in candidates) +
                          '. Disconnect the others or use --serial SERIAL')

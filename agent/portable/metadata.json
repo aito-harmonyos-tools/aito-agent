@@ -1,0 +1,60 @@
+{
+  "version": "0.2.0-research",
+  "demo": true,
+  "architecture": "ARMv7 EABI soft-float",
+  "sha256": "820c2bf63a9bcdc561f205c2748c10d432f57ae0f8e65745effa59f4a370451c",
+  "installation_root": "/tmp/aito_sms_v2",
+  "install_expiry": null,
+  "automatic_timed_uninstall": false,
+  "vehicle_executor": "climate_comfort_trial",
+  "sms_reply": true,
+  "admin_commands": [
+    "DIS",
+    "ENA",
+    "DEL"
+  ],
+  "status_scope": "passive RPC status with BCM; bounded owner SMS response",
+  "ac_admission_snapshot_age_limit": null,
+  "ac_verification_snapshot_max_age_seconds": 3,
+  "firmware_sha256": {
+    "lib/libc-2.22.so": "2fee2b8d1a872bd6f6451a10d228b94d5adfc30d4854226e7aa1fabbfd0d65c7",
+    "lib/libdl-2.22.so": "054fb0520954ed489dc027ea4033a14057bf6b474807f2016e45630f6d6fbd23",
+    "usr/lib/libmcm.so.0.0.0": "6f283bfdf7e0f3b43f69d3b521199a5c817330cab94d024e5dbc0ff2459ce4ff",
+    "usr/lib/libql_peripheral.so.0.0.0": "c70e9ab2d1cd7313d116bff9ba0f592ac26fc96b50c57bea88c615dee2eb0876",
+    "usr/bin/mcm_ril_service": "5559b62e9ec6bfc7ef41e31618409396144626cc766bbbdbf509f636eaa93eb5",
+    "oemapp/magic": "7ec9b7a40ce3d3c00d7f3a2f8d23c845f2366868d55ffcaf165defbde18d1b66",
+    "oemapp/RpcService": "e7f8c6731922cfb738fb761ee52a6ea3fec8ef5a31d873f55c1800444db9fec1"
+  },
+  "limitations": [
+    "Owner status, SMS OFF and SMS AC24 verified; new combinations pending live test",
+    "AC/H/DF combinations, AC/OFF and experimental H/V DF/DF0 CP FLASH FIND in guarded remote mode; RR/RR0 disabled after unknown live result; bounded SMS wake; no mirror or engine commands",
+    "Unknown outcomes end current operation; 30-second quiet window then new owner commands allowed; no automatic retry",
+    "MCU result has no request ID; temporal matching plus observed HVAC OFF is not exclusive command attribution",
+    "No claim of encryption or resistance to root reverse engineering",
+    "Research build is not ready for public vehicle use"
+  ],
+  "source_sha256": {
+    "agent.c": "f2c99ed82649d62d0d22c45a7cd207e6ee9cfa5ea49f2fea19e2ffacacbaf2c2",
+    "climate.c": "439b6baf2c8813bf4652a4858ad31391131e7268157f2d11c6e27b3447c83f66",
+    "climate.h": "0e3233d0a85f00f92baf1fd1787091ace2c6a491dd3a4de2b8961ff0a0f7ec76",
+    "comfort.c": "e27beda7b4abfb78fa74c42fd44f274af739a27d57d683c6ef8f9084079ce8ce",
+    "comfort.h": "472d0144f3ae9bef9f10c6eda20adb3930939b1fdb5ac7d3a591baf67d3a65a4",
+    "core.c": "aebfab755a3077ad89d8d46caa56d4964b776e9309302a768ad7a992c70dc330",
+    "core.h": "803857f03fd68cb2e5764dc3093e9d2155636cd4322268c922386328fa24904a",
+    "lid.c": "ba486ade4f26d301e15333126767a332cc345717b9f9c5415bf5bedec246b930",
+    "lid.h": "865718c49b99f1dc76a07fb3fc138f88238d4ccbf968f4c73621263b772354b0",
+    "locator.c": "a74635521481094262e8cd412e4c8f981a87d9d21026cb12ab1250bd09c52342",
+    "locator.h": "a85ef8aa7a1e308c99c385412fd6b101af1d6094364cc43210be37b81900b3d8",
+    "mcu_wake.h": "77e24427f22824b3163f0e43f290e4916ebb3c39966451aa2dd7f4212d62790e",
+    "persistent.h": "4e4110be168b547f1fbbf7a151bc41276ce90d09ff0602c13b6bba3021c85510",
+    "platform.h": "9212708394076143f69465eaed1af2fbdc0d20b1289bda545f7d5bee7c2f4313",
+    "rpc_watch.c": "a85c598055037dce2c44da6b4c9467a5d4c099d17f894152d3c45fe46c341cbf",
+    "rpc_watch.h": "06dcfd6630780b8dfa66f05ca9f5cede6022242301ab4026d14515b054c80992",
+    "scenario.c": "fbe34b61ac16689babc970487a7125f656c9718571d0247405b2b5f263f0ff11",
+    "scenario.h": "d71bbe96e6dba10d0a46c2fe9e5815532ed6f17c4d8ab8d5031e15cd6f223385",
+    "sms_reply.c": "8807af7f111f60a65232eb9bd5b8ece495246785558bebeeebdaf697d4917c5d",
+    "sms_reply.h": "4c6b83fc230b119d9bffa6d7203f7a6ff382a2ca8fe11cb06c4245bca5974d70",
+    "start_arm.S": "5665e0ec344aa0130a56f39bd81dd5ab8f6ba7145b540afa9ceda7e95e840dd4"
+  },
+  "license_sha256": "4a9bd122bd024daf20e92d3eda5ee8f1e05a3a95ebfc1b9159cd3ccb4908ca7e"
+}

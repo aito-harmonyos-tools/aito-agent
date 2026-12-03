@@ -62,11 +62,11 @@ class DiscoveryTests(unittest.TestCase):
 
     def test_arm_linux_without_tbox_services_is_rejected(self):
         for profile in ({'files':False},{'pids':b''},{'pids':b'error'},{'uid':b'2000'},{'arch':b'x86_64'}):
-            with self.subTest(profile=profile),self.assertRaisesRegex(ValueError,'No compatible TBox'):
+            with self.subTest(profile=profile),self.assertRaisesRegex(ValueError,'TBox не найден'):
                 self.discover('other device\n',{'other':profile})
 
     def test_offline_unauthorized_network_emulator_are_not_probed(self):
-        with self.assertRaisesRegex(ValueError,'No compatible TBox'):
+        with self.assertRaisesRegex(ValueError,'TBox не найден'):
             self.discover('a offline\nb unauthorized\n127.0.0.1:5555 device\nemulator-5554 device\n',{})
 
     def test_two_tboxes_do_not_choose_first(self):

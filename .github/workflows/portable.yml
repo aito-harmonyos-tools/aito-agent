@@ -1,0 +1,22 @@
+name: Portable installer
+on: [push, pull_request]
+permissions:
+  contents: read
+jobs:
+  smoke:
+    strategy:
+      matrix:
+        os: [macos-latest, windows-latest, ubuntu-latest]
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Start Windows launcher
+        if: runner.os == 'Windows'
+        shell: powershell
+        run: .\agent\start.ps1 --help
+      - name: Start Unix launcher
+        if: runner.os != 'Windows'
+        run: sh Start.command --help
+      - name: Check portable package
+        working-directory: agent
+        run: python -m unittest test_portable test_installer

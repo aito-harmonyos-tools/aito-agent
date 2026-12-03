@@ -5,7 +5,7 @@ import json
 import tempfile
 from pathlib import Path
 
-from build_release import release
+from portable_setup import adb_tools, personalize
 from install_native import REMOTE, discover_tbox, install, load_package, preflight
 from manual_sms import normalize_sender
 from update_autostart import STORE, check_persistent, update
@@ -16,11 +16,11 @@ def main():
     parser.add_argument("--mode", choices=("temporary", "persistent-update"))
     requested = parser.parse_args().mode
     print("Сначала проверим TBox по ADB. Запись на автомобиль начнётся только после вашего подтверждения.")
-    adb = discover_tbox()
-    owner = normalize_sender(getpass.getpass("Введите свой номер телефона с кодом страны: "))
-    with tempfile.TemporaryDirectory() as temporary:
+    with tempfile.TemporaryDirectory(prefix='aito-') as temporary, adb_tools(Path(temporary)):
+        adb = discover_tbox()
+        owner = normalize_sender(getpass.getpass("Введите свой номер телефона с кодом страны: "))
         package = Path(temporary) / 'personal'
-        release(owner, package)
+        personalize(owner, package)
         manifest = load_package(package)
         state = preflight(adb, manifest)
         marker = REMOTE + '/.persistent'
