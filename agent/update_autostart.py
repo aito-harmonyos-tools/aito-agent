@@ -5,7 +5,7 @@ subscription before promoting persistent files. No reboot or vehicle commands.
 The two directory renames are not a power-loss-atomic exchange: the previous
 payload remains recoverable until promotion completes.
 """
-import argparse, hashlib, json
+import argparse, hashlib, json, os
 from pathlib import Path
 from datetime import datetime, timezone
 from install_native import Adb, REMOTE, load_package, preflight, install, verify_process
@@ -34,7 +34,8 @@ def update(adb, package):
     manifest=load_package(package)
     before=preflight(adb,manifest)
     check_persistent(adb, before)
-    run=ROOT.parent/'runs'/(datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')+'_PERSISTENT_UPDATE')
+    backup_root = Path(os.environ.get('AITO_BACKUP_DIR', ROOT.parent / 'runs'))
+    run=backup_root/(datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')+'_PERSISTENT_UPDATE')
     run.mkdir(parents=True, mode=0o700); backup=run/'previous';backup.mkdir()
     for name in ('agent','manifest.json','agent.log','.persistent','.sms-budget'):
         (backup/name).write_bytes(adb.read_file(REMOTE+'/'+name))
