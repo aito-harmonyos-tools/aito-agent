@@ -2,7 +2,7 @@
   "version": "0.2.0-research",
   "demo": true,
   "architecture": "ARMv7 EABI soft-float",
-  "sha256": "820c2bf63a9bcdc561f205c2748c10d432f57ae0f8e65745effa59f4a370451c",
+  "sha256": "cb327dbe2a4016860c0b21bd781d88f335c4e9960319a782b05c58825c54acd2",
   "installation_root": "/tmp/aito_sms_v2",
   "install_expiry": null,
   "automatic_timed_uninstall": false,
@@ -52,7 +52,7 @@
     "rpc_watch.h": "06dcfd6630780b8dfa66f05ca9f5cede6022242301ab4026d14515b054c80992",
     "scenario.c": "fbe34b61ac16689babc970487a7125f656c9718571d0247405b2b5f263f0ff11",
     "scenario.h": "d71bbe96e6dba10d0a46c2fe9e5815532ed6f17c4d8ab8d5031e15cd6f223385",
-    "sms_reply.c": "8807af7f111f60a65232eb9bd5b8ece495246785558bebeeebdaf697d4917c5d",
+    "sms_reply.c": "5b6544da9e759d38e82fc38829d4bf0ebb08cb953d4effaf0f488a6056b612b8",
     "sms_reply.h": "4c6b83fc230b119d9bffa6d7203f7a6ff382a2ca8fe11cb06c4245bca5974d70",
     "start_arm.S": "5665e0ec344aa0130a56f39bd81dd5ab8f6ba7145b540afa9ceda7e95e840dd4"
   },

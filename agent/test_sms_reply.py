@@ -56,6 +56,7 @@ class ReplyTests(unittest.TestCase):
         out = C.create_string_buffer(141)
         def status(now=100, online=1):
             self.assertEqual(self.lib.sms_status(out, len(out), C.byref(s), online, now, 0), 0)
+            self.assertTrue(out.value.endswith(b' author: t.me/alvoronoff'))
             return out.value
         self.assertIn(b'BAT=48.7%', status())
         self.assertIn(b'MODE=2', status())

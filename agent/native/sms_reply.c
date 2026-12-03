@@ -32,8 +32,11 @@ int sms_status(char *out,size_t cap,const struct rpc_snapshot *s,int online,long
  if(!out||!cap)return -1;
  int n=snprintf(out,cap,"AITO S SMS=%s",disabled?"DIS":"ENA");
  if(n<0||(size_t)n>=cap||n>140)return -1;
- if(!s||!online||!s->valid||now<0||now<s->received_at)
-  return add_field(out,cap," ERR=STATUS UNAVAILABLE");
+ const char *author=" author: t.me/alvoronoff";
+ if(!s||!online||!s->valid||now<0||now<s->received_at){
+  if(add_field(out,cap," ERR=STATUS UNAVAILABLE"))return -1;
+  return add_field(out,cap,author);
+ }
  char field[48];
  if(s->soc_tenths>=0&&s->soc_tenths<=1000){
   snprintf(field,sizeof(field)," BAT=%d.%d%%",s->soc_tenths/10,s->soc_tenths%10);
@@ -57,5 +60,5 @@ int sms_status(char *out,size_t cap,const struct rpc_snapshot *s,int online,long
   snprintf(field,sizeof(field)," RPM=%d",s->rpm);
   if(add_field(out,cap,field))return -1;
  }
- return 0;
+ return add_field(out,cap,author);
 }
