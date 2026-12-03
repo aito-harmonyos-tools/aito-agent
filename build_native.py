@@ -9,16 +9,26 @@ import json
 import os
 from pathlib import Path
 import subprocess
+import shutil
 
 from manual_sms import normalize_sender
 
 ROOT = Path(__file__).resolve().parent
 REPO = ROOT.parent
 FS = Path(os.environ.get('AITO_TBOX_SYSROOT', ROOT / 'sdk/tbox')).expanduser().resolve()
-CC = os.environ.get('AITO_CC', '/opt/homebrew/opt/llvm/bin/clang')
-LD = os.environ.get('AITO_LD', '/opt/homebrew/opt/lld/bin/ld.lld')
-OBJCOPY = os.environ.get('AITO_OBJCOPY', '/opt/homebrew/opt/llvm/bin/llvm-objcopy')
-READELF = os.environ.get('AITO_READELF', '/opt/homebrew/opt/llvm/bin/llvm-readelf')
+def tool(variable, name, formula):
+    if os.environ.get(variable):
+        return os.environ[variable]
+    for prefix in ('/opt/homebrew', '/usr/local'):
+        path = Path(prefix) / 'opt' / formula / 'bin' / name
+        if path.is_file():
+            return str(path)
+    return shutil.which(name) or name
+
+CC = tool('AITO_CC', 'clang', 'llvm')
+LD = tool('AITO_LD', 'ld.lld', 'lld')
+OBJCOPY = tool('AITO_OBJCOPY', 'llvm-objcopy', 'llvm')
+READELF = tool('AITO_READELF', 'llvm-readelf', 'llvm')
 FIRMWARE_FILES = ('lib/libc-2.22.so', 'lib/libdl-2.22.so',
                   'usr/lib/libmcm.so.0.0.0', 'usr/bin/mcm_ril_service',
                   'oemapp/magic', 'oemapp/RpcService')
@@ -28,7 +38,7 @@ def run(args):
     subprocess.run([str(x) for x in args], check=True, capture_output=True)
 
 
-def build(out, owner, demo=False):
+def build(out, owner, demo=False, *, host_tests=True):
     owner = normalize_sender(owner)
     missing = [name for name in FIRMWARE_FILES if not (FS / name).is_file()]
     if missing:
@@ -40,8 +50,9 @@ def build(out, owner, demo=False):
     common = ['-std=c11', '-O2', '-Wall', '-Wextra', '-Werror', '-Wno-unused-function',
               '-Wno-unused-variable', '-I', out, '-I', ROOT / 'native']
     try:
-        run([CC, *common, '-DHOST_TEST', ROOT / 'native/core.c', ROOT / 'native/agent.c', ROOT / 'native/rpc_watch.c', ROOT / 'native/sms_reply.c', ROOT / 'native/climate.c', ROOT / 'native/comfort.c', ROOT / 'native/lid.c', ROOT / 'native/locator.c', ROOT / 'native/scenario.c', '-o', out / 'agent_host'])
-        run([CC, *common, '-DHOST_TEST', '-shared', '-fPIC', ROOT / 'native/core.c', ROOT / 'native/rpc_watch.c', ROOT / 'native/sms_reply.c', ROOT / 'native/climate.c', ROOT / 'native/comfort.c', ROOT / 'native/lid.c', ROOT / 'native/locator.c', ROOT / 'native/scenario.c', '-o', out / 'libcore.dylib'])
+        if host_tests:
+            run([CC, *common, '-DHOST_TEST', ROOT / 'native/core.c', ROOT / 'native/agent.c', ROOT / 'native/rpc_watch.c', ROOT / 'native/sms_reply.c', ROOT / 'native/climate.c', ROOT / 'native/comfort.c', ROOT / 'native/lid.c', ROOT / 'native/locator.c', ROOT / 'native/scenario.c', '-o', out / 'agent_host'])
+            run([CC, *common, '-DHOST_TEST', '-shared', '-fPIC', ROOT / 'native/core.c', ROOT / 'native/rpc_watch.c', ROOT / 'native/sms_reply.c', ROOT / 'native/climate.c', ROOT / 'native/comfort.c', ROOT / 'native/lid.c', ROOT / 'native/locator.c', ROOT / 'native/scenario.c', '-o', out / 'libcore.dylib'])
         arm = ['--target=arm-linux-gnueabi', '-march=armv7-a', '-mfloat-abi=soft',
                '-ffreestanding', '-fno-builtin', '-fno-stack-protector', '-fno-pie']
         for name in ('core', 'agent', 'rpc_watch', 'sms_reply', 'climate', 'comfort', 'lid', 'locator', 'scenario'):
