@@ -32,7 +32,7 @@ def release(owner, out):
         directory=Path(temporary)/'build'
         manifest = build(directory, owner, host_tests=False)
         agent = directory / 'agent'
-        terms = ROOT / 'LICENSE_TEST.txt'
+        terms = ROOT.parent / 'LICENSE_TEST.txt'
         run([OBJCOPY, '--add-section', f'.aito_license={terms}', agent])
         manifest.update(sha256=hashlib.sha256(agent.read_bytes()).hexdigest(),
                         release_id=secrets.token_hex(16),

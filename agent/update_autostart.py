@@ -16,9 +16,7 @@ ROOT=Path(__file__).resolve().parent
 
 BOOT_SCRIPT_HASHES = {'/data/aito-autostart/launch.sh': '4a0bdd0428f2c35b5e413bfb53e6fc908d1581e03724b1234e57919bc1cdabff', '/oemdata/aito-autostart/lifecycle.sh': 'cb33259d7150b2436a940e321913d511745f25d4b6682e778340d60c9f1d5d3c', '/data/aito-autostart/usb-wrapper.sh': 'fd43a1ecb561ef56274d5eb1ca66f44357a896145cda6f6890199799c634bbed'}
 
-def update(adb, package):
-    manifest=load_package(package)
-    before=preflight(adb,manifest)
+def check_persistent(adb, before):
     if not before.get('existing'):raise ValueError('Persistent update requires existing agent')
     if adb.read_file(REMOTE+'/.persistent')!=(STORE+'\n').encode():raise ValueError('Unexpected persistence marker')
     if adb.shell('readlink '+HOOK)!=b'/data/aito-autostart/usb-wrapper.sh':raise ValueError('Unexpected boot hook')
@@ -31,7 +29,12 @@ def update(adb, package):
     if hashlib.sha256(adb.read_file(STORE+'/payload/agent')).hexdigest()!=old['sha256']:raise ValueError('Runtime/persistent mismatch')
     for d in ('payload.next','payload.previous'):
         adb.shell('test ! -e '+STORE+'/'+d+' && test ! -L '+STORE+'/'+d)
-    run=ROOT/'runs'/(datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')+'_PERSISTENT_UPDATE')
+
+def update(adb, package):
+    manifest=load_package(package)
+    before=preflight(adb,manifest)
+    check_persistent(adb, before)
+    run=ROOT.parent/'runs'/(datetime.now(timezone.utc).strftime('%Y%m%dT%H%M%SZ')+'_PERSISTENT_UPDATE')
     run.mkdir(parents=True, mode=0o700); backup=run/'previous';backup.mkdir()
     for name in ('agent','manifest.json','agent.log','.persistent','.sms-budget'):
         (backup/name).write_bytes(adb.read_file(REMOTE+'/'+name))

@@ -15,7 +15,7 @@ from manual_sms import normalize_sender
 
 ROOT = Path(__file__).resolve().parent
 REPO = ROOT.parent
-FS = Path(os.environ.get('AITO_TBOX_SYSROOT', ROOT / 'sdk/tbox')).expanduser().resolve()
+FS = Path(os.environ.get('AITO_TBOX_SYSROOT', ROOT.parent / 'sdk/tbox')).expanduser().resolve()
 def tool(variable, name, formula):
     if os.environ.get(variable):
         return os.environ[variable]
