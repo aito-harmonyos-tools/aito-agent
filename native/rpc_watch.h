@@ -22,6 +22,7 @@ int rpc_watch_open(void);
 void rpc_watch_poll(void);
 void rpc_watch_close(void);
 int rpc_watch_online(void);
+int rpc_watch_status(void);
 const struct rpc_snapshot *rpc_watch_snapshot(void);
 int rpc_watch_take_result(struct rpc_result *);
 #endif

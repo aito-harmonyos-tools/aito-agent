@@ -16,6 +16,7 @@
 extern int open(const char *,int,...),close(int),fcntl(int,int,...),flock(int,int);
 extern int chdir(const char *),unlink(const char *),rmdir(const char *),pipe(int *);
 extern long read(int,void *,size_t),write(int,const void *,size_t),readlink(const char *,char *,size_t),lseek(int,long,int);
+extern int fork(void),waitpid(int,int*,int),kill(int,int),usleep(unsigned);
 extern int fsync(int),snprintf(char *,size_t,const char *,...),strcmp(const char *,const char *);
 extern void *memcpy(void *,const void *,size_t),*memset(void *,int,size_t);
 extern size_t strlen(const char *);

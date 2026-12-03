@@ -27,6 +27,8 @@ static void ac_cancel(void);
 static void comfort_request(int,int);
 static void comfort_cancel(void);
 static void batch_start(void);
+static int wake_gate(const struct command *);
+static void wake_tick(void);
 static void lid_request(void);
 static void locator_request(int);
 #endif
@@ -40,7 +42,10 @@ static void emit(const char *event,int value){
  char line[240];int n=snprintf(line,sizeof(line),"{\"event\":\"%s\",\"value\":%d}\n",event,value);
  if(n>0&&(size_t)n<sizeof(line))(void)write(logfd,line,(size_t)n);
 }
+
+#include "persistent.h"
 static int state_disabled(int value){
+ if(persistent_action(value?"dis":"ena"))return -1;
  if(value){
   int fd=open(".disabled",O_WRONLY|O_CREAT|O_NOFOLLOW,0600);
   if(fd<0)return -1;
@@ -80,6 +85,9 @@ static void process(const struct command *c){
   char text[100];snprintf(text,sizeof(text),"AITO ERR WAIT %lds. Previous result unknown; then send new command",recovery_until-boot_time());reply(text);return;
  }
 #endif
+#ifndef HOST_TEST
+ if(wake_gate(c))return;
+#endif
  switch(c->kind){
  case CMD_DISABLE: {
 #ifndef HOST_TEST
@@ -89,6 +97,7 @@ static void process(const struct command *c){
  case CMD_ENABLE: {int rc=state_disabled(0);emit("enable_result",rc);reply(rc?"AITO ERR ENA STATE":"AITO OK ENA");break;}
  case CMD_DELETE:
   if(state_disabled(1)){emit("uninstall_disable_failed",1);break;}
+  if(persistent_action("del")){reply("AITO ERR DEL PERSISTENT CLEANUP FAILED. Agent disabled");break;}
   delete_requested=1;stopped=1;emit("uninstall_requested",1);break;
  case CMD_STATUS:
   emit("agent_disabled",disabled);
@@ -155,7 +164,7 @@ static void process(const struct command *c){
 }
 static int remove_owned_files(void){
  /* Whitelist, never recursive removal. Unknown files cause rmdir to fail. */
- const char *names[]={"manifest.json",".disabled",".sms-budget",".off-pending",".ac-pending",".comfort-pending",".lid-pending",".locator-pending","agent.log","agent",".lock"};
+ const char *names[]={".persistent","manifest.json",".disabled",".sms-budget",".off-pending",".ac-pending",".comfort-pending",".lid-pending",".locator-pending","agent.log","agent",".lock"};
  int failed=0;
  for(unsigned i=0;i<sizeof(names)/sizeof(names[0]);i++){
   int fd=open(names[i],O_RDONLY|O_NOFOLLOW);
@@ -376,6 +385,12 @@ static void ac_result(const struct rpc_result *r){
  if(!ac_phase)return;
  int action=ac_phase<=2?0:1;
  int matched=climate_result(r,ac_sent,ac_header,action);
+ if(r->subtype==5){
+  emit("ac_result_phase",ac_phase);emit("ac_result_match",matched);
+  emit("ac_result_sent_seconds",(int)ac_sent);emit("ac_result_received_seconds",(int)r->received_at);
+  emit("ac_request_snapshot_header",(int)ac_header);
+  emit("ac_result_header_a",(int)r->header_time_a);emit("ac_result_header_b",(int)r->header_time_b);
+ }
  if(!matched)return;
  if(++ac_matches>1){ac_finish("AITO ERR AC AMBIGUOUS RESULT. Check car",0,0);return;}
  if(matched<0){char text[110];snprintf(text,sizeof(text),"AITO ERR AC %s CODE=%04X. No retry",matched==-1?"MCU REJECTED":"UNEXPECTED RESULT",r->reason);ac_finish(text,matched==-1,0);return;}
@@ -389,6 +404,9 @@ static void ac_tick(void){
  if(!rpc_watch_online()||now<ac_sent||now-ac_sent>20){ac_finish("AITO ERR AC RESULT UNKNOWN. Check car; no retry",0,0);return;}
  if(s->valid&&s->received_at>=ac_sent&&s->bcm==1){ac_finish("AITO ERR AC LOCAL CONTROL. Check car",0,0);return;}
  if(ac_phase==2){
+  /* A cached OFF snapshot must not authorize ON after a sleep-time ACK.
+   * Wait within the existing deadline for post-ACK remote telemetry. */
+  if(!s->valid||s->received_at<=ac_ack||now<s->received_at||now-s->received_at>3)return;
   if(!climate_admit(s,rpc_watch_online(),now,rpc_watch_speed(),ac_temperature)){
    ac_finish("AITO ERR AC STATE CHANGED. ON NOT SENT",1,0);return;
   }
@@ -505,6 +523,45 @@ static void step_reply(const char *message,int success){
  else snprintf(text,sizeof(text),"AITO ERR SEQ %d/%d VERIFIED. STOP STEP %d. %.75s",sequence.index,sequence.count,step,message);
  reply(text);
 }
+/* One authenticated command retained in RAM for at most 25 seconds. */
+#define logevent emit
+#include "mcu_wake.h"
+#undef logevent
+static struct command wake_command;
+static int wake_pending,wake_dispatch;
+static long wake_started,wake_next;
+static int wake_gate(const struct command *c){
+ if(c->kind==CMD_DISABLE||c->kind==CMD_DELETE||c->kind==CMD_OFF){
+  if(wake_pending)emit("wake_cancelled",c->kind);wake_pending=0;
+ }
+ int physical=c->kind==CMD_SCENARIO||c->kind==CMD_OFF||c->kind==CMD_CHARGE_LID||c->kind==CMD_FLASH||c->kind==CMD_FIND||c->kind==CMD_CURRENT||c->kind==CMD_TEST;
+ if(!physical||wake_dispatch)return 0;
+ if(wake_pending){reply("AITO ERR WAKE BUSY. Use DIS to cancel");return 1;}
+ if(sequence.active||ac_phase||off_pending||comfort_pending||lid_pending||locator_pending||batch_active)return 0;
+ alarm(8);int state=rpc_watch_status();alarm(0);emit("wake_rpc_status",state);
+ if(state==1)return 0;
+ if(state!=3){reply("AITO ERR RPC NOT READY. No command sent");return 1;}
+ if(!rpc_speed_allows_stationary(rpc_watch_speed())){reply("AITO ERR MOVING. No wake sent");return 1;}
+ alarm(8);state=rpc_watch_status();alarm(0);
+ if(state!=3){reply("AITO ERR RPC STATE CHANGED. Send new command");return 1;}
+ /* No outer alarm across pulse: parent must finish rollback after child failure. */
+ int rc=sms_wake_pulse();emit("wake_pulse_result",rc);
+ if(rc){reply("AITO ERR WAKE FAILED. No command sent");return 1;}
+ wake_command=*c;wake_started=boot_time();wake_next=wake_started;wake_pending=1;
+ return 1;
+}
+static void wake_tick(void){
+ if(!wake_pending||stopped||disabled)return;
+ long now=boot_time();
+ if(now<wake_started||now-wake_started>=25){wake_pending=0;emit("wake_timeout",1);reply("AITO ERR WAKE TIMEOUT. Send new command");return;}
+ if(now<wake_next)return;wake_next=now+2;
+ alarm(8);int state=rpc_watch_status();alarm(0);emit("wake_wait_rpc_status",state);rpc_watch_poll();
+ now=boot_time();const struct rpc_snapshot *s=rpc_watch_snapshot();
+ if(now-wake_started>=25)return;
+ if(state==1&&mcu_awake()&&s->valid&&s->received_at>wake_started&&now>=s->received_at&&now-s->received_at<=3){
+  struct command c=wake_command;wake_pending=0;emit("wake_ready",1);wake_dispatch=1;process(&c);wake_dispatch=0;
+ }else if(state<0||state==4){wake_pending=0;reply("AITO ERR WAKE RPC FAILED. Send new command");}
+}
 static void sequence_start(const struct command *c){
  struct scenario plan={0};long now=boot_time();
  if(scenario_begin(&plan,c,now)){reply("AITO ERR COMBINATION. Use AC17.5..32.5 H0..3 DF/DF0. No actions sent");return;}
@@ -576,6 +633,7 @@ int main(int argc,char **argv){
     long now=boot_time();if(now<q.received_at||now-q.received_at>10)emit("queued_command_expired",1);
     else process(&q.command);
    }else sleep(1);
+   if(!stopped)wake_tick();
    if(!stopped&&(ac_phase!=2||nread!=(long)sizeof(q)))ac_tick();
    if(!stopped&&nread!=(long)sizeof(q)){batch_tick();sequence_tick();}
   }

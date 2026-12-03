@@ -156,6 +156,18 @@ void rpc_watch_poll(void){
 const struct lid_state *rpc_watch_lid(void){return &lid;}
 uint32_t rpc_watch_header(void){return latest_header;}
 int rpc_watch_speed(void){return latest_speed;}
+int rpc_watch_status(void){
+ if(!online||get_owner(0))return -1;
+ void *error=0,*r=call_sync(bus,owner,"/neusoft/Tbox/GDbus/RPCInterface","neusoft.tbox.gdbus.service.rpc","CtrlRPCAction",variant_new("(s)","Status"),0,1,2500,0,&error);
+ if(error)error_free(error);if(!r)return -1;
+ int state=-1;
+ if(!strcmp(type_get(r),"(s)")){
+  void *v=child_get(r,0);const char *s=string_get(v,0);
+  if(s&&strlen(s)==8&&s[0]=='S'&&s[1]=='t'&&s[2]=='a'&&s[3]=='t'&&s[4]=='u'&&s[5]=='s'&&s[6]==':'&&s[7]>='0'&&s[7]<='4')state=s[7]-'0';
+  variant_unref(v);
+ }
+ variant_unref(r);return state;
+}
 static int climate_send(int action,int temperature,int preflight,int kind,int value){
  if(!online||get_owner(0))return -1;
  void *error=0;

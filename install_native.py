@@ -17,7 +17,7 @@ import time
 EMBEDDED_MANIFEST = None
 
 REMOTE = '/tmp/aito_sms_v2'
-ALLOWED_FW = {'lib/libc-2.22.so', 'lib/libdl-2.22.so', 'usr/lib/libmcm.so.0.0.0',
+ALLOWED_FW = {'lib/libc-2.22.so', 'lib/libdl-2.22.so', 'usr/lib/libmcm.so.0.0.0', 'usr/lib/libql_peripheral.so.0.0.0',
               'usr/bin/mcm_ril_service', 'oemapp/magic', 'oemapp/RpcService'}
 
 
@@ -293,6 +293,7 @@ def main():
     try:
         manifest = load_package(args.package)
         adb = Adb(args.serial) if args.serial else discover_tbox()
+        adb.shell('test ! -e ' + REMOTE + '/.persistent && test ! -e /oemdata/aito-autostart')
         before = preflight(adb, manifest)
         result = install(adb, args.package, manifest, before) if args.install else {'preflight_passed': True, 'installed': False}
         result['serial'] = adb.serial

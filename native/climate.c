@@ -13,8 +13,13 @@ int climate_frame(unsigned char *out,size_t cap,int action,int temperature){
  for(unsigned i=0;i<13;i++)out[i]=frame[i];return 13;
 }
 int climate_result(const struct rpc_result *r,long sent,uint32_t header,int action){
- int rc=rpc_off_result(r,sent,header);
- if(rc<=0)return rc;
+ /* MCU header clocks and cached 2201 timestamps can diverge after sleep.
+  * They are not request IDs. Associate only within the active local receive
+  * window; the caller also requires fresh state and rejects duplicate ACKs. */
+ (void)header;
+ if(!r||sent<0||r->received_at<sent||r->received_at-sent>20||r->subtype!=5)return 0;
+ if(r->flag==0)return -1;
+ if(r->flag!=1)return 0;
  /* Preflight may only authorize ON when MCU confirms already OFF. */
  return (action==0&&r->reason==0x1097)||(action==1&&r->reason==0x1000)?1:-2;
 }

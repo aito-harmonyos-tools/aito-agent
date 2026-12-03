@@ -30,8 +30,18 @@ LD = tool('AITO_LD', 'ld.lld', 'lld')
 OBJCOPY = tool('AITO_OBJCOPY', 'llvm-objcopy', 'llvm')
 READELF = tool('AITO_READELF', 'llvm-readelf', 'llvm')
 FIRMWARE_FILES = ('lib/libc-2.22.so', 'lib/libdl-2.22.so',
-                  'usr/lib/libmcm.so.0.0.0', 'usr/bin/mcm_ril_service',
+                  'usr/lib/libmcm.so.0.0.0', 'usr/lib/libql_peripheral.so.0.0.0', 'usr/bin/mcm_ril_service',
                   'oemapp/magic', 'oemapp/RpcService')
+
+SUPPORTED_FIRMWARE = {
+    "lib/libc-2.22.so": "2fee2b8d1a872bd6f6451a10d228b94d5adfc30d4854226e7aa1fabbfd0d65c7",
+    "lib/libdl-2.22.so": "054fb0520954ed489dc027ea4033a14057bf6b474807f2016e45630f6d6fbd23",
+    "oemapp/RpcService": "e7f8c6731922cfb738fb761ee52a6ea3fec8ef5a31d873f55c1800444db9fec1",
+    "oemapp/magic": "7ec9b7a40ce3d3c00d7f3a2f8d23c845f2366868d55ffcaf165defbde18d1b66",
+    "usr/bin/mcm_ril_service": "5559b62e9ec6bfc7ef41e31618409396144626cc766bbbdbf509f636eaa93eb5",
+    "usr/lib/libmcm.so.0.0.0": "6f283bfdf7e0f3b43f69d3b521199a5c817330cab94d024e5dbc0ff2459ce4ff",
+    "usr/lib/libql_peripheral.so.0.0.0": "c70e9ab2d1cd7313d116bff9ba0f592ac26fc96b50c57bea88c615dee2eb0876"
+}
 
 
 def run(args):
@@ -43,6 +53,9 @@ def build(out, owner, demo=False, *, host_tests=True):
     missing = [name for name in FIRMWARE_FILES if not (FS / name).is_file()]
     if missing:
         raise ValueError('Set AITO_TBOX_SYSROOT to your local TBox SDK directory. Missing: ' + ', '.join(missing))
+    for name, digest in SUPPORTED_FIRMWARE.items():
+        if hashlib.sha256((FS / name).read_bytes()).hexdigest() != digest:
+            raise ValueError('Unsupported SDK file: ' + name)
     out = Path(out).resolve()
     out.mkdir(mode=0o700, parents=True, exist_ok=False)
     (out / 'owner.h').write_text('#define OWNER_NUMBER ' + json.dumps(owner) + '\n')
@@ -79,7 +92,7 @@ def build(out, owner, demo=False, *, host_tests=True):
                 'owner_fingerprint': hashlib.sha256(owner.encode()).hexdigest(),
                 'firmware_sha256': {f: hashlib.sha256((FS / f).read_bytes()).hexdigest() for f in files},
                 'limitations': ['Owner status, SMS OFF and SMS AC24 verified; new combinations pending live test',
-                                'AC/H/DF combinations, AC/OFF and experimental H/V DF/DF0 CP FLASH FIND in guarded remote mode; RR/RR0 disabled after unknown live result; no wake, mirror or engine commands',
+                                'AC/H/DF combinations, AC/OFF and experimental H/V DF/DF0 CP FLASH FIND in guarded remote mode; RR/RR0 disabled after unknown live result; bounded SMS wake; no mirror or engine commands',
                                 'Unknown outcomes end current operation; 30-second quiet window then new owner commands allowed; no automatic retry',
                                 'MCU result has no request ID; temporal matching plus observed HVAC OFF is not exclusive command attribution',
                                 'No claim of encryption or resistance to root reverse engineering',

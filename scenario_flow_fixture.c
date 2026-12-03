@@ -6,6 +6,7 @@ static struct comfort_state mock_comfort;
 static struct lid_state mock_lid;
 static int sent_count,last_kind,online_mock=1,mock_send_rc;
 int fake_clock(clockid_t clock,struct timespec *t){(void)clock;t->tv_sec=fake_now;t->tv_nsec=0;return 0;}
+int rpc_watch_status(void){return online_mock?1:-1;}
 int rpc_watch_open(void){return 0;}
 void rpc_watch_poll(void){}
 void rpc_watch_close(void){}
@@ -33,7 +34,8 @@ static void reset_mock(void){
  mock_comfort=(struct comfort_state){.received_at=100,.valid=1,.heat_left=5,.heat_right=5,.rear_left=5,.rear_right=5,.vent_left=5,.vent_right=5,.front=1,.rear=1};
 }
 static void ac_confirm(void){
- struct rpc_result r={101,1000,1000,5,1,0x1097};fake_now=101;fresh();ac_result(&r);ac_tick();assert(last_kind==51);
+ struct rpc_result r={101,1000,1000,5,1,0x1097};fake_now=101;fresh();ac_result(&r);ac_tick();assert(last_kind==50);
+ fake_now=102;fresh();ac_tick();assert(last_kind==51);
  r.received_at=102;r.reason=0x1000;ac_result(&r);
  fake_now=103;fresh();mock_status.hvac=2;mock_status.target_left_raw=mock_status.target_right_raw=13;ac_tick();
 }
@@ -43,6 +45,21 @@ static void comfort_confirm(int kind){
  comfort_tick();
 }
 int main(void){
+ /* Sleep clock discontinuity: ACK accepted, but cached state never sends ON. */
+ reset_mock();sms("ac24 h2");sequence_tick();
+ struct rpc_result sleep_ack={101,90000,90000,5,1,0x1097};
+ fake_now=101;ac_result(&sleep_ack);ac_tick();assert(ac_phase==2&&sent_count==1);
+ fake_now=102;fresh();ac_tick();assert(ac_phase==3&&sent_count==2&&last_kind==51);
+ sleep_ack.received_at=103;sleep_ack.reason=0x1000;ac_result(&sleep_ack);
+ fake_now=104;fresh();mock_status.hvac=2;mock_status.target_left_raw=mock_status.target_right_raw=13;
+ ac_tick();assert(sequence.index==1&&sent_count==2);
+ /* No fresh telemetry: expire without ON or a delayed replay. */
+ reset_mock();sms("ac24");sleep_ack.reason=0x1097;sleep_ack.received_at=101;
+ fake_now=101;ac_result(&sleep_ack);fake_now=121;ac_tick();
+ assert(!ac_phase&&sent_count==1);fake_now=122;fresh();ac_tick();assert(sent_count==1);
+ /* Two preflight replies are ambiguous, even with matching header clocks. */
+ reset_mock();sms("ac24");fake_now=101;ac_result(&sleep_ack);ac_result(&sleep_ack);
+ assert(!ac_phase&&sent_count==1);
  reset_mock();sms("df h2 ac24");sequence_tick();assert(sent_count==1&&last_kind==50);ac_confirm();
  assert(sequence.index==1&&replies==0);sequence_tick();assert(sent_count==2);
  fake_now=111;fresh();sequence_tick();assert(last_kind==12);comfort_confirm(COM_HEAT);

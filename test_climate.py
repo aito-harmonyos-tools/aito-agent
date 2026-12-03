@@ -77,4 +77,17 @@ class ClimateTests(unittest.TestCase):
         for field,value in [('valid',0),('bcm',1),('hvac',1),('target_left_raw',12),('target_right_raw',14)]:
             old=getattr(s,field);setattr(s,field,value);self.assertEqual(check(),0);setattr(s,field,old)
 
+    def test_sleep_clock_discontinuity_does_not_drop_current_ack(self):
+        for a,b,header in [(90000,90000,1000),(0,0,90000),(100,90000,50000),(0xffffffff,0,0xffffffff)]:
+            r=Result(102,a,b,5,1,0x1097)
+            self.assertEqual(self.lib.climate_result(ctypes.byref(r),100,header,0),1)
+            r.reason=0x1000
+            self.assertEqual(self.lib.climate_result(ctypes.byref(r),100,header,1),1)
+            for received in (99,121):
+                r.received_at=received
+                self.assertEqual(self.lib.climate_result(ctypes.byref(r),100,header,1),0)
+        for subtype,flag,reason,want in [(4,1,0x1097,0),(5,2,0x1097,0),(5,0,0x1004,-1),(5,1,0x1234,-2)]:
+            r=Result(102,90000,90000,subtype,flag,reason)
+            self.assertEqual(self.lib.climate_result(ctypes.byref(r),100,1000,0),want)
+
 if __name__=='__main__':unittest.main()
