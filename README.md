@@ -1,4 +1,4 @@
-# AITO SMS Agent
+# Подогрев и климат без доп. оборудования - удаленно по СМС
 
 ![Климат по SMS на AITO M5](agent/assets/aito_agent.jpg)
 
